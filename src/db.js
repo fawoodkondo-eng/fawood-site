@@ -32,6 +32,19 @@ export const DEFAULTS = {
   color: "#1F6F93",
   catch: "暮らしに、\nもっと安心を。",
   heroText: "地域のみなさまに寄り添い、\n誠実な仕事でお応えします。",
+  heroPanel: "1", // 文字を白い枠に入れる
+  heroOverlay: "none", // 写真の上にかける色：none / bottom / left / dark / light
+  heroShade: "45", // その濃さ（%）
+  areaOverlay: "none",
+  areaShade: "35",
+  // 各ブロックの背景色
+  bgHero: "#E9EEF0",
+  bgPickup: "#F4F6F7",
+  bgAbout: "#FFFFFF",
+  bgService: "#F4F6F7",
+  bgSell: "#FFFFFF",
+  bgCompany: "#F4F6F7",
+  bgContact: "#FFFFFF",
   aboutTitle: "地域に根ざした、暮らしのパートナー。",
   aboutText: "",
   services: "",
@@ -55,6 +68,7 @@ export const DEFAULTS = {
   founded: "",
   banks: "",
   latlng: "",
+  contactOn: "", // "1" ならお問い合わせフォームを使う
   contactTo: "",
   // fawood共通の送信窓口（Apps Script）。変える必要はありません
   relayUrl: "https://script.google.com/macros/s/AKfycbxwaOzQju66z0euudDhtRzRLe2Hg-HPMrRkjxPc7QRNSs5hrB4arQ9vU8AXcoLeMhXd/exec",

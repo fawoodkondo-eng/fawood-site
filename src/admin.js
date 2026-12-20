@@ -22,7 +22,7 @@ textarea{min-height:110px}input:focus,textarea:focus,select:focus{outline:3px so
 .note{padding:12px 16px;border-radius:6px;margin:0 0 16px}.ok{background:#E6F4EA}.ng{background:#FDECEA}.info{background:#E8F2F7}
 .list .item{display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid #EEF1F2}.list img{width:96px;height:72px;object-fit:cover;border-radius:4px;background:#EEF1F2}
 .pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:#EEF1F2;margin-right:4px}.pill.on{background:#E6F4EA}.pill.off{background:#FDECEA}
-.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}.slot{border:1px solid #DDE3E6;border-radius:8px;padding:12px;background:#fff}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,320px));gap:16px;margin:0 0 16px}.slot{border:1px solid #DDE3E6;border-radius:8px;padding:12px;background:#fff}
 .slot img{width:100%;aspect-ratio:16/10;object-fit:cover;background:#EEF1F2;border-radius:4px;display:block}.slot .empty{aspect-ratio:16/10;background:#EEF1F2;border-radius:4px;display:grid;place-items:center;color:#8A949A;font-size:13px}
 .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}.photos div{position:relative}.photos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:4px;display:block}
 .photos span{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:0 6px;border-radius:3px}
@@ -30,14 +30,14 @@ textarea{min-height:110px}input:focus,textarea:focus,select:focus{outline:3px so
 .type{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.type label{border:2px solid #DDE3E6;border-radius:8px;padding:14px;cursor:pointer;font-weight:400}
 .type label:has(input:checked){border-color:#1F6F93;background:#E8F2F7}.type input{margin-right:6px}
 .steps{counter-reset:s;list-style:none;padding:0;margin:0}.steps li{counter-increment:s;padding:10px 0 10px 40px;position:relative;border-bottom:1px solid #EEF1F2}
-.steps li::before{content:counter(s);position:absolute;left:0;top:10px;width:28px;height:28px;border-radius:50%;background:#1F6F93;color:#fff;display:grid;place-items:center;font-size:14px;font-weight:700}
+.steps li>label{margin:8px 0 0}.steps li::before{content:counter(s);position:absolute;left:0;top:10px;width:28px;height:28px;border-radius:50%;background:#1F6F93;color:#fff;display:grid;place-items:center;font-size:14px;font-weight:700}
 .steps li.done::before{content:"✓";background:#2E7D32}
 `;
 
 function page(title, body, user, current = "") {
   const re = user && user.type === "realestate";
   const nav = user
-    ? [["/admin", "ホーム", "home"], ["/admin/settings", "サイトの文章", "settings"], ["/admin/images", "写真", "images"],
+    ? [["/admin", "ホーム", "home"], ["/admin/settings", "サイトの編集", "settings"],
        ...(re ? [["/admin/properties", "物件", "props"]] : []), ["/admin/users", "ログインできる人", "users"], ["/", "サイトを見る", ""], ["/admin/logout", "ログアウト", ""]]
     : [];
   return html(`<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
@@ -139,10 +139,10 @@ export async function admin(req, env, url) {
 async function home(env, s, user, url) {
   const im = s.images || {};
   const steps = [
-    ["サイトの文章（会社概要・住所・電話など）を入れる", !!(s.address && s.tel), "/admin/settings"],
-    ["写真を入れる（ロゴ・トップの写真）", !!(im.logo || im.hero), "/admin/images"],
+    ["サイトの文章（会社概要・住所・電話など）を入れる", !!(s.address && s.tel), "/admin/settings#company"],
+    ["写真を入れる（ロゴ・トップの写真）", !!(im.logo || im.hero), "/admin/settings#top"],
     ["地図の位置（座標）を入れる", !!s.latlng, "/admin/settings#map"],
-    ["お問い合わせの届け先と送信キーを入れる", !!(s.contactTo && s.relayKey && s.relayUrl), "/admin/settings#contact"],
+    ["お問い合わせフォームを使うか決める（使うなら届け先と送信キー）", s.contactOn === "1" ? !!(s.contactTo && s.relayKey) : !!s.tel, "/admin/settings#contact"],
     ...(s.type === "realestate" ? [["物件を1件登録する", ((await env.DB.prepare("SELECT COUNT(*) AS n FROM properties").first()).n || 0) > 0, "/admin/properties/new"]] : []),
     ["サイトを見て、お問い合わせフォームから試しに送ってみる", false, "/contact"],
   ];
@@ -156,86 +156,119 @@ ${url.searchParams.get("welcome") ? '<p class="note ok">準備ができました
 // ---------- サイトの文章 ----------
 const COLORS = [["#1F6F93", "青"], ["#2E7D5B", "緑"], ["#B5523B", "れんが"], ["#DA876A", "コーラル"], ["#4F382F", "こげ茶"], ["#2B2F33", "黒"]];
 
+const RELAY_SETTINGS = "https://script.google.com/home/projects/1N_ALnwpjYHvrRoveQgfLF68mN7vMljz_YFAhZ9yUgZTHxFJARl0R5u4P/settings";
+const OVERLAYS = [["none", "かけない"], ["bottom", "下から暗く（文字は白）"], ["left", "左から暗く（文字は白）"], ["dark", "全体を少し暗く（文字は白）"], ["light", "全体を少し明るく"]];
+const COLOR_KEYS = { bgHero: "#E9EEF0", bgPickup: "#F4F6F7", bgAbout: "#FFFFFF", bgService: "#F4F6F7", bgSell: "#FFFFFF", bgCompany: "#F4F6F7", bgContact: "#FFFFFF" };
+
+// 写真の差し替え欄（選ぶとすぐ保存。ページは読み込み直さないので、入力中の文章は消えない）
+function imgSlot(s, k, title, help) {
+  const im = s.images || {};
+  return `<div class="slot" data-slotbox="${k}"><b>${title}</b><div class="help">${help}</div>
+${im[k] ? `<img src="/img/site%2F${k}?v=${im.v || 0}" alt="">` : '<div class="empty">まだありません</div>'}
+<p style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0"><label class="btn sub" style="margin:0;min-height:40px">写真を選ぶ<input type="file" accept="image/*" data-slot="${k}" hidden></label>
+<button type="button" class="btn del" style="min-height:40px" data-delslot="${k}"${im[k] ? "" : " hidden"}>消す</button></p><p class="help" data-msg="${k}"></p></div>`;
+}
+
+const colorField = (s, k, label) =>
+  `<label>${label}<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="color" name="${k}" id="${k}" value="${esc(/^#[0-9a-fA-F]{6}$/.test(s[k] || "") ? s[k] : COLOR_KEYS[k])}" style="width:56px;height:40px;padding:2px;margin:0">
+<button type="button" class="btn sub" style="min-height:40px;padding:6px 12px" onclick="document.getElementById('${k}').value='${COLOR_KEYS[k]}'">標準の色に戻す</button></div></label>`;
+
+const overlayField = (s, k, sk) => `<div class="row2"><label>写真の上にかける色（文字を読みやすくする）<select name="${k}">${OVERLAYS.map(([v, t]) => `<option value="${v}"${(s[k] || "none") === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+<label>その濃さ：<output id="${sk}o">${esc(s[sk] || 0)}</output>%<input type="range" name="${sk}" min="0" max="80" step="5" value="${esc(s[sk] || 0)}" oninput="document.getElementById('${sk}o').value=this.value" style="padding:0"></label></div>`;
+
 async function settings(req, env, s, user, url) {
   const re = s.type === "realestate";
-  const keys = ["name", "brand", "color", "catch", "heroText", "aboutTitle", "aboutText", "services", "areaText", "areas", "kinds", "sellTitle", "sellText",
+  const keys = ["name", "brand", "color", "catch", "heroText", "heroOverlay", "heroShade", "areaOverlay", "areaShade", "aboutTitle", "aboutText", "services", "areaText", "areas", "kinds", "sellTitle", "sellText",
     "ceo", "greeting", "address", "access", "tel", "fax", "hours", "holiday", "license", "business", "groups", "capital", "founded", "banks",
-    "latlng", "contactTo", "relayUrl", "relayKey", "privacy", "description"];
+    "latlng", "contactTo", "relayUrl", "relayKey", "privacy", "description", ...Object.keys(COLOR_KEYS)];
   let msg = url.searchParams.get("m") === "saved" ? { ok: true, t: "保存しました。" } : null;
   if (req.method === "POST") {
     const f = await req.formData();
     const v = {};
     for (const k of keys) if (f.has(k)) v[k] = String(f.get(k) || "").trim().slice(0, 5000);
+    v.heroPanel = f.get("heroPanel") ? "1" : "";
+    v.contactOn = f.get("contactOn") ? "1" : "";
     if (f.has("type") && user.role === "owner") v.type = f.get("type") === "realestate" ? "realestate" : "company";
-    if (v.color && !/^#[0-9a-fA-F]{6}$/.test(v.color)) v.color = "#1F6F93";
+    for (const k of ["color", ...Object.keys(COLOR_KEYS)]) if (v[k] && !/^#[0-9a-fA-F]{6}$/.test(v[k])) delete v[k];
     if (v.latlng && !/^-?\d+(\.\d+)?\s*[,，\s]\s*-?\d+(\.\d+)?$/.test(v.latlng)) msg = { ok: false, t: "地図の座標は「35.735697, 139.882645」のように、数字2つをカンマで区切って入れてください。" };
+    else if (v.contactOn && (!v.contactTo || !v.relayKey)) msg = { ok: false, t: "お問い合わせフォームを使うときは、届け先のメールアドレスと送信キーを入れてください。" };
     else if (v.contactTo && !lines(v.contactTo.replace(/[,，]/g, "\n")).every(isEmail)) msg = { ok: false, t: "お問い合わせの届け先メールアドレスを確かめてください。" };
     else if (v.relayUrl && !/^https:\/\//.test(v.relayUrl)) msg = { ok: false, t: "送信窓口のURLは https:// で始まります。" };
     if (msg && !msg.ok) Object.assign(s, v);
     else { await saveSettings(env, v); return redirect("/admin/settings?m=saved"); }
   }
   const sec = (id, title, help, inner) => `<div class="box" id="${id}"><h2>${title}</h2>${help ? `<div class="help">${help}</div>` : ""}${inner}</div>`;
-  return page("サイトの文章", `<h1>サイトの文章</h1>
+  const on = s.contactOn === "1";
+  return page("サイトの編集", `<h1>サイトの編集</h1>
 ${msg ? `<p class="note ${msg.ok ? "ok" : "ng"}" role="alert">${esc(msg.t)}</p>` : ""}
-<p class="help">空欄の項目は、サイトに表示されません。入れ終わったら、いちばん下の「保存する」を押してください。</p>
+<p class="help">上から順に入れていけば完成します。空欄の項目はサイトに表示されません。写真は選んだ時点で保存されます。文章と色は、いちばん下の「保存する」を押すと保存されます。</p>
 <form method="post">
 ${sec("basic", "基本", "", `<div class="row2">${field("name", "会社名", s.name)}${field("brand", "ロゴの文字（英字など）", s.brand, { help: "ロゴ画像がないときに、この文字をロゴの代わりに出します。例：Lima estate" })}</div>
-<label>サイトの色<div class="help">ボタンや見出しの色です。下から選ぶか、色を直接指定してください。</div>
+<div class="slots">${imgSlot(s, "logo", "ロゴ画像", "横長の画像。背景が透明なPNGがきれいです。")}</div>
+<label style="margin-top:16px">サイトの色<div class="help">ボタンや見出しの色です。下から選ぶか、色を直接指定してください。</div>
 <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px">${COLORS.map(([c, n]) => `<button type="button" class="btn sub" style="min-height:40px;padding:6px 12px" onclick="document.getElementById('color').value='${c}'"><span style="display:inline-block;width:16px;height:16px;border-radius:3px;background:${c};margin-right:6px"></span>${n}</button>`).join("")}
 <input type="color" id="color" name="color" value="${esc(s.color)}" style="width:56px;height:40px;padding:2px;margin:0"></div></label>
 ${user.role === "owner" ? `<label>サイトの型<select name="type"><option value="company"${!re ? " selected" : ""}>会社紹介（1ページ）</option><option value="realestate"${re ? " selected" : ""}>不動産（物件登録つき）</option></select></label>` : ""}
 ${field("description", "検索結果に出る説明文（120文字くらい）", s.description, { area: true, rows: 2 })}`)}
-${sec("top", "トップの大きな写真の上", "", `${field("catch", "キャッチコピー（改行できます）", s.catch, { area: true, rows: 2 })}${field("heroText", "キャッチコピーの下の文章", s.heroText, { area: true, rows: 3 })}`)}
-${sec("about", "会社の紹介", "", `${field("aboutTitle", "見出し", s.aboutTitle)}${field("aboutText", "紹介文", s.aboutText, { area: true, rows: 5 })}`)}
-${sec("service", "事業内容のカード", "1行に1つ。「見出し｜説明」の形で書くと、カードになって並びます。", field("services", "事業内容", s.services, { area: true, rows: 5, ph: "賃貸管理｜オーナー様の大切な建物を管理します\n不動産売買｜売りたい・買いたいをお手伝いします" }))}
-${re ? sec("area", "不動産の設定", "", `${field("areaText", "対応エリア（トップの写真に表示）", s.areaText, { ph: "例：江戸川区・葛飾区" })}
-<div class="row2">${field("areas", "物件の「区・市」の選択肢（1行に1つ）", s.areas, { area: true, rows: 4, ph: "江戸川区\n葛飾区" })}${field("kinds", "物件の種類（1行に1つ）", s.kinds, { area: true, rows: 4 })}</div>
-${field("sellTitle", "売却の案内：見出し", s.sellTitle)}${field("sellText", "売却の案内：文章", s.sellText, { area: true, rows: 2 })}`) : ""}
-${sec("ceo", "代表ごあいさつ", "", `${field("ceo", "代表者名", s.ceo)}${field("greeting", "ごあいさつの文章", s.greeting, { area: true, rows: 5 })}`)}
+${sec("top", "トップ（いちばん上の大きな写真）", "", `<div class="slots">${imgSlot(s, "hero", "トップの写真", "横長の写真。いちばん目立つ写真です。")}</div>
+${field("catch", "キャッチコピー（改行できます）", s.catch, { area: true, rows: 2 })}${field("heroText", "キャッチコピーの下の文章", s.heroText, { area: true, rows: 3 })}
+<label style="font-weight:400"><input type="checkbox" name="heroPanel" value="1"${s.heroPanel ? " checked" : ""} style="width:auto;display:inline;margin-right:6px">文字を白い枠に入れる（外すと、写真の上に直接文字をのせます）</label>
+${overlayField(s, "heroOverlay", "heroShade")}
+<div class="help">白い枠を外したときは、「下から暗く」か「左から暗く」にすると、白い文字がくっきり読めます。</div>
+${colorField(s, "bgHero", "写真がないときの背景色")}`)}
+${re ? sec("pickup", "おすすめの物件", "物件の画面で「おすすめ」に印を付けた物件が、ここに流れて表示されます。", colorField(s, "bgPickup", "背景色")) : ""}
+${sec("about", "会社の紹介", "", `<div class="slots">${imgSlot(s, "about", "会社紹介の写真", "お店の外観や中の様子など。")}</div>
+${field("aboutTitle", "見出し", s.aboutTitle)}${field("aboutText", "紹介文", s.aboutText, { area: true, rows: 5 })}${colorField(s, "bgAbout", "背景色")}`)}
+${sec("service", "事業内容のカード", "1行に1つ。「見出し｜説明」の形で書くと、カードになって並びます。", `${field("services", "事業内容", s.services, { area: true, rows: 5, ph: "賃貸管理｜オーナー様の大切な建物を管理します\n不動産売買｜売りたい・買いたいをお手伝いします" })}${colorField(s, "bgService", "背景色")}`)}
+${re ? sec("area", "エリアと物件の設定", "", `<div class="slots">${imgSlot(s, "area", "エリアの写真", "街並みの写真など。")}</div>
+${field("areaText", "対応エリア（写真の上に表示）", s.areaText, { ph: "例：江戸川区・葛飾区" })}${overlayField(s, "areaOverlay", "areaShade")}
+<div class="row2">${field("areas", "物件の「区・市」の選択肢（1行に1つ）", s.areas, { area: true, rows: 4, ph: "江戸川区\n葛飾区" })}${field("kinds", "物件の種類（1行に1つ）", s.kinds, { area: true, rows: 4 })}</div>`) : ""}
+${re ? sec("sell", "売却の案内", "", `${field("sellTitle", "見出し", s.sellTitle)}${field("sellText", "文章", s.sellText, { area: true, rows: 2 })}${colorField(s, "bgSell", "背景色")}`) : ""}
+${sec("ceo", "代表ごあいさつ", "", `<div class="slots">${imgSlot(s, "ceo", "代表の写真", "縦長の写真がきれいです。")}</div>${field("ceo", "代表者名", s.ceo)}${field("greeting", "ごあいさつの文章", s.greeting, { area: true, rows: 5 })}`)}
 ${sec("company", "会社概要", "", `<div class="row2">${field("address", "所在地", s.address)}${field("access", "アクセス（例：JR総武線 小岩駅より徒歩5分）", s.access)}
 ${field("tel", "電話番号", s.tel)}${field("fax", "FAX", s.fax)}${field("hours", "営業時間", s.hours)}${field("holiday", "定休日", s.holiday)}
 ${field("founded", "設立", s.founded)}${field("capital", "資本金", s.capital)}${field("license", "免許番号（宅建業など）", s.license)}</div>
-${field("business", "事業内容", s.business, { area: true, rows: 2 })}${field("groups", "所属団体（1行に1つ）", s.groups, { area: true, rows: 2 })}${field("banks", "取引金融機関", s.banks, { area: true, rows: 2 })}`)}
+${field("business", "事業内容", s.business, { area: true, rows: 2 })}${field("groups", "所属団体（1行に1つ）", s.groups, { area: true, rows: 2 })}${field("banks", "取引金融機関", s.banks, { area: true, rows: 2 })}
+${colorField(s, "bgCompany", "背景色（代表ごあいさつ・会社概要のブロック）")}`)}
 ${sec("map", "地図の位置", "Googleマップで会社の建物を右クリック → いちばん上に出る数字（例：35.735697, 139.882645）を押すとコピーされます。それをここに貼り付けてください。", field("latlng", "座標", s.latlng, { ph: "35.735697, 139.882645" }))}
-${sec("contact", "お問い合わせ", "フォームから送られた内容が、届け先のメールアドレスに届きます。「送信キー」は、fawoodから受け取ったものを貼り付けてください。送信窓口のURLは最初から入っているので、変えないでください。", `${field("contactTo", "届け先のメールアドレス（複数ならカンマで区切る）", s.contactTo)}
-<div class="row2">${field("relayUrl", "送信窓口のURL", s.relayUrl, { ph: "https://script.google.com/macros/s/…/exec" })}${field("relayKey", "送信キー", s.relayKey, { type: "password" })}</div>`)}
+${sec("contact", "お問い合わせ", "", `<label style="font-weight:700;font-size:16px"><input type="checkbox" name="contactOn" value="1" id="contactOn"${on ? " checked" : ""} style="width:auto;display:inline;margin-right:8px;transform:scale(1.3)">お問い合わせフォームを使う</label>
+<div class="help">外すと、フォームは出さずに電話番号だけを案内します。</div>
+<div id="contactBox"${on ? "" : " hidden"}>
+<ol class="steps">
+<li><b>届け先のメールアドレスを入れる</b><div class="help">お客さんがフォームで送った内容が、このアドレスに届きます。複数ならカンマで区切ります。</div>${field("contactTo", "届け先のメールアドレス", s.contactTo, { type: "email", ph: "info@example.co.jp" })}</li>
+<li><b>送信窓口の画面を開く</b><div class="help">下のボタンで、fawoodの「ホームページ送信窓口」の設定画面が開きます（fawood近藤のGoogleアカウントで開いてください）。</div>
+<p><a class="btn" href="${RELAY_SETTINGS}" target="_blank" rel="noopener">送信窓口（Apps Script）を開く ↗</a></p></li>
+<li><b>送信キーをコピーする</b><div class="help">開いた画面を下へ進み、「スクリプト プロパティ」の <b>RELAY_KEY</b> の右にある値（fw_ で始まる文字）を全部選んでコピーします。</div></li>
+<li><b>送信キーを貼り付ける</b>${field("relayKey", "送信キー", s.relayKey, { type: "password", ph: "fw_…" })}</li>
+<li><b>いちばん下の「保存する」を押す</b><div class="help">保存したら、サイトのお問い合わせフォームから試しに1通送って、届け先に届くか確かめてください。</div></li>
+</ol>
+<details style="margin-top:10px"><summary class="help" style="cursor:pointer">送信窓口のURL（ふつうは変えません）</summary>${field("relayUrl", "送信窓口のURL", s.relayUrl)}</details>
+</div>${colorField(s, "bgContact", "背景色（いちばん下のお問い合わせのブロック）")}`)}
 ${sec("privacy", "プライバシーポリシー", "空欄なら、会社名と住所が入った標準の文章を表示します。「## 」で始まる行は見出しになります。", field("privacy", "本文", s.privacy, { area: true, rows: 8 }))}
-<div class="bar"><button class="btn" type="submit">保存する</button><a class="btn sub" href="/" target="_blank">サイトを見る</a></div></form>`, user, "settings");
+<div class="bar"><button class="btn" type="submit">保存する</button><a class="btn sub" href="/" target="_blank">サイトを見る</a></div></form>
+${UPLOAD_JS}
+<script>(function(){
+var cb=document.getElementById('contactOn'),bx=document.getElementById('contactBox');cb.addEventListener('change',function(){bx.hidden=!cb.checked});
+document.querySelectorAll('input[data-slot]').forEach(function(inp){inp.addEventListener('change',async function(){var k=inp.dataset.slot,box=document.querySelector('[data-slotbox="'+k+'"]'),m=box.querySelector('[data-msg]');m.textContent='保存しています…';
+try{await sendImage(inp.files[0],'slot='+k,k==='logo');var old=box.querySelector('img,.empty'),img=document.createElement('img');img.alt='';img.src='/img/site%2F'+k+'?v='+Date.now();old.replaceWith(img);box.querySelector('[data-delslot]').hidden=false;m.textContent='保存しました。'}catch(e){m.textContent=e.message}inp.value=''})});
+document.querySelectorAll('[data-delslot]').forEach(function(b){b.addEventListener('click',async function(){if(!confirm('この写真を消しますか？'))return;var k=b.dataset.delslot,box=document.querySelector('[data-slotbox="'+k+'"]'),m=box.querySelector('[data-msg]');
+var fd=new FormData();fd.append('del',k);var r=await fetch('/admin/images',{method:'POST',body:fd});if(r.ok){var e=document.createElement('div');e.className='empty';e.textContent='まだありません';box.querySelector('img').replaceWith(e);b.hidden=true;m.textContent='消しました。'}else m.textContent='消せませんでした。'})});
+})();</script>`, user, "settings");
 }
 
-// ---------- 写真 ----------
-const SLOTS = [
-  ["logo", "ロゴ", "横長の画像。背景が透明なPNGがきれいです。"],
-  ["hero", "トップの大きな写真", "横長の写真。いちばん目立つ写真です。"],
-  ["about", "会社紹介の写真", "お店の外観や中の様子など。"],
-  ["area", "エリアの写真（不動産型）", "街並みの写真など。"],
-  ["ceo", "代表の写真", "縦長の写真がきれいです。"],
-];
+// ---------- 写真（差し替えは「サイトの編集」の各欄から。ここは消すときの受け口） ----------
+const SLOTS = [["logo"], ["hero"], ["about"], ["area"], ["ceo"]];
 
 async function images(req, env, s, user, url) {
+  if (req.method !== "POST") return redirect("/admin/settings");
   const im = s.images || {};
-  const slots = SLOTS.filter(([k]) => k !== "area" || s.type === "realestate");
-  if (req.method === "POST") {
-    const f = await req.formData();
-    const k = String(f.get("del") || "");
-    if (slots.some(([x]) => x === k)) {
-      await env.IMG.delete(`site/${k}`);
-      delete im[k];
-      await saveSettings(env, { images: im });
-    }
-    return redirect("/admin/images?m=deleted");
-  }
-  const v = im.v || 0;
-  return page("写真", `<h1>写真</h1>${url.searchParams.get("m") === "deleted" ? '<p class="note ok">消しました。</p>' : ""}
-<p class="help">「写真を選ぶ」を押して、パソコンやスマホの写真を選ぶだけで入れ替わります。大きな写真は自動で小さくしてから保存します。</p>
-<div class="slots">${slots.map(([k, t, h]) => `<div class="slot"><h2>${t}</h2><div class="help">${h}</div>
-${im[k] ? `<img src="/img/site%2F${k}?v=${v}" alt="">` : '<div class="empty">まだありません</div>'}
-<p style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0"><label class="btn" style="margin:0;font-weight:700">写真を選ぶ<input type="file" accept="image/*" data-slot="${k}" hidden></label>
-${im[k] ? `<form method="post" style="margin:0"><input type="hidden" name="del" value="${k}"><button class="btn del" type="submit">消す</button></form>` : ""}</p>
-<p class="help" data-msg="${k}"></p></div>`).join("")}</div>
-${UPLOAD_JS}
-<script>document.querySelectorAll('input[data-slot]').forEach(function(inp){inp.addEventListener('change',async function(){var k=inp.dataset.slot,m=document.querySelector('[data-msg="'+k+'"]');m.textContent='保存しています…';
-try{await sendImage(inp.files[0],'slot='+k,k==='logo');location.reload()}catch(e){m.textContent=e.message}})});</script>`, user, "images");
+  const f = await req.formData();
+  const k = String(f.get("del") || "");
+  if (!SLOTS.some(([x]) => x === k)) return json({ ok: false }, 400);
+  await env.IMG.delete(`site/${k}`);
+  delete im[k];
+  await saveSettings(env, { images: im });
+  return json({ ok: true });
 }
 
 // 写真を縮めてから送る（ロゴはPNGのまま、それ以外はJPEG）

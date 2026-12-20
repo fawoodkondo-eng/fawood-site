@@ -21,7 +21,10 @@ header.site nav a{color:#2B2F33;text-decoration:none;min-height:44px;display:inl
 header.site nav a:hover,header.site nav a[aria-current]{color:var(--c)}
 .hero{position:relative;min-height:600px;display:flex;align-items:center;background:#E9EEF0}
 .hero>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.hero .panel{position:relative;max-width:480px;background:rgba(255,255,255,.9);padding:44px}
+.hero .panel{position:relative;max-width:480px;background:rgba(255,255,255,.9);padding:44px}.hero .panel.bare{background:none;padding:0 0 8px;max-width:560px}
+.hero .sub{margin:0;font-size:15px;color:#3E474C}.shade{position:absolute;inset:0;pointer-events:none}
+.on-dark .panel.bare h1,.on-dark .panel.bare .sub,.on-dark .panel.bare .en{color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.35)}
+.area-box{background:rgba(255,255,255,.88);padding:28px 32px}
 .hero h1{margin:0 0 22px;font-family:'Noto Serif JP',serif;font-weight:600;font-size:42px;line-height:1.35}
 .label{font-family:'Cormorant Garamond',serif;font-size:20px;letter-spacing:.14em;color:#5C666C;margin:0 0 6px}
 .sec{padding-top:112px;padding-bottom:112px}.gray{background:#F4F6F7}
@@ -75,6 +78,21 @@ body{padding-bottom:72px}}
 
 const IMG = (key) => `/img/site%2F${key}`;
 
+// 色の指定（#RRGGBB だけ受け付ける）
+const bg = (v, d) => (/^#[0-9a-fA-F]{6}$/.test(String(v || "")) ? v : d);
+
+// 写真の上にかける色（文字を読みやすくする）
+function shade(kind, pct) {
+  const a = Math.min(90, Math.max(0, Number(pct) || 0)) / 100;
+  const g = {
+    bottom: `linear-gradient(to top, rgba(0,0,0,${a}) 0%, rgba(0,0,0,${a * 0.4}) 45%, rgba(0,0,0,0) 80%)`,
+    left: `linear-gradient(to right, rgba(0,0,0,${a}) 0%, rgba(0,0,0,${a * 0.4}) 50%, rgba(0,0,0,0) 85%)`,
+    dark: `rgba(0,0,0,${a})`,
+    light: `rgba(255,255,255,${a})`,
+  }[kind];
+  return g ? `<div class="shade" style="background:${g}"></div>` : "";
+}
+
 export function layout(s, { title, desc, body, current = "", origin = "", hasImg = {} }) {
   const re = s.type === "realestate";
   const nav = re
@@ -92,7 +110,7 @@ ${hasImg.logo ? `<link rel="icon" href="${IMG("logo")}">` : ""}${FONTS}<style>:r
 <main>${body}</main>
 <footer class="site"><div class="wrap"><span>${esc(s.name)}${s.address ? `　${esc(s.address)}` : ""}${s.tel ? `　TEL ${esc(s.tel)}` : ""}${s.license ? `　${esc(s.license)}` : ""}</span>
 <span><a href="/privacy">プライバシーポリシー</a>　© ${new Date().getFullYear()} ${esc(s.brand || s.name)}</span></div></footer>
-<div class="mbar">${s.tel ? `<a href="tel:${esc(String(s.tel).replace(/[^\d+]/g, ""))}">電話する</a>` : ""}<a class="go" href="/contact">お問い合わせ</a></div>
+${s.tel || s.contactOn === "1" ? `<div class="mbar">${s.tel ? `<a href="tel:${esc(String(s.tel).replace(/[^\d+]/g, ""))}"${s.contactOn === "1" ? "" : ' class="go"'}>電話する</a>` : ""}${s.contactOn === "1" ? '<a class="go" href="/contact">お問い合わせ</a>' : ""}</div>` : ""}
 </body></html>`;
 }
 
@@ -119,7 +137,7 @@ ${hasImg.ceo ? `<img src="${IMG("ceo")}" alt="代表 ${esc(s.ceo)}" style="flex:
 <p class="serif" style="margin:0 0 28px;font-size:17px;line-height:2.1;color:#3E474C">${br(s.greeting)}</p>
 ${s.ceo ? `<p style="margin:0;text-align:right;color:#5C666C">${esc(s.name)} 代表　<span class="serif" style="font-size:22px;color:#2B2F33">${esc(s.ceo)}</span></p>` : ""}</div></div>`
     : "";
-  return `<section id="company" class="sec pad gray"><div class="wrap"><p class="label">COMPANY</p><h2 class="h2">会社概要</h2>${msg}
+  return `<section id="company" class="sec pad" style="background:${bg(s.bgCompany, "#F4F6F7")}"><div class="wrap"><p class="label">COMPANY</p><h2 class="h2">会社概要</h2>${msg}
 <div style="background:#fff;padding:28px 30px;display:flex;flex-wrap:wrap;gap:40px;align-items:stretch">
 <div style="flex:1 1 440px;min-width:0"><dl class="spec">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${br(v)}</dd>`).join("")}</dl></div>
 ${map ? `<div style="flex:1 1 380px;min-width:0;display:flex;flex-direction:column"><h3 class="serif" style="margin:0 0 12px;font-size:20px">アクセス</h3>${map}
@@ -135,7 +153,7 @@ export async function homePage(env, s, origin, hasImg) {
     if (!results.length) ({ results } = await env.DB.prepare("SELECT * FROM properties WHERE published=1 AND sold=0 ORDER BY created_at DESC LIMIT 8").all());
     const now = Date.now();
     const loop = results.length ? [...results, ...results] : [];
-    pick = `<section id="pickup" class="gray" style="padding:96px 0 88px">
+    pick = `<section id="pickup" style="padding:96px 0 88px;background:${bg(s.bgPickup, "#F4F6F7")}">
 <div class="wrap pad" style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:24px"><div><p class="label">PICK UP</p><h2 class="h2" style="margin:0">おすすめの物件</h2></div><a class="more" href="/properties">物件一覧を見る →</a></div>
 ${loop.length ? `<div class="pick-wrap"><div class="pick-track" style="--dur:${Math.max(24, results.length * 9)}s">${loop.map((p, i) => card(p, now).replace('<a class="card"', i >= results.length ? '<a class="card" aria-hidden="true" tabindex="-1"' : '<a class="card"')).join("")}</div></div>` : '<p class="wrap pad" style="color:#5C666C">ただいま掲載準備中です。</p>'}
 </section>`;
@@ -144,26 +162,30 @@ ${loop.length ? `<div class="pick-wrap"><div class="pick-track" style="--dur:${M
     const [t, ...rest] = ln.split(/[｜|]/);
     return `<div><h3>${esc(t)}</h3>${rest.length ? `<p>${esc(rest.join("｜"))}</p>` : ""}</div>`;
   });
+  const form = s.contactOn === "1";
+  const tel = s.tel ? `<a class="btn line" href="tel:${esc(String(s.tel).replace(/[^\d+]/g, ""))}">電話する（${esc(s.tel)}）</a>` : "";
+  const heroDark = !s.heroPanel && s.heroOverlay && s.heroOverlay !== "none" && s.heroOverlay !== "light";
+  const heroCta = re ? '<a class="btn" href="/properties">物件を探す →</a>' : form ? '<a class="btn" href="/contact">お問い合わせ →</a>' : "";
   const body = `
-<section class="hero pad">${hasImg.hero ? `<img src="${IMG("hero")}" alt="">` : ""}
-<div class="wrap" style="width:100%;position:relative"><div class="panel">${s.brand ? `<p class="en" style="margin:0 0 6px;font-size:24px">${esc(s.brand)}</p>` : ""}<h1>${br(s.catch)}</h1><p style="margin:0;font-size:15px;color:#3E474C">${br(s.heroText)}</p>
-<p style="margin:24px 0 0">${re ? '<a class="btn" href="/properties">物件を探す →</a>' : '<a class="btn" href="/contact">お問い合わせ →</a>'}</p></div></div></section>
+<section class="hero pad${heroDark ? " on-dark" : ""}" style="background:${bg(s.bgHero, "#E9EEF0")}">${hasImg.hero ? `<img src="${IMG("hero")}" alt="">` : ""}${shade(s.heroOverlay, s.heroShade)}
+<div class="wrap" style="width:100%;position:relative"><div class="${s.heroPanel ? "panel" : "panel bare"}">${s.brand ? `<p class="en" style="margin:0 0 6px;font-size:24px">${esc(s.brand)}</p>` : ""}<h1>${br(s.catch)}</h1><p class="sub">${br(s.heroText)}</p>
+${heroCta ? `<p style="margin:24px 0 0">${heroCta}</p>` : ""}</div></div></section>
 ${pick}
-<section id="about" class="sec pad"><div class="wrap" style="display:flex;flex-wrap:wrap;gap:56px;align-items:center">
+<section id="about" class="sec pad" style="background:${bg(s.bgAbout, "#FFFFFF")}"><div class="wrap" style="display:flex;flex-wrap:wrap;gap:56px;align-items:center">
 ${hasImg.about ? `<img src="${IMG("about")}" alt="" style="flex:1 1 420px;min-width:0;aspect-ratio:16/10;object-fit:cover">` : ""}
 <div style="flex:1 1 460px;min-width:0"><p class="label">ABOUT</p><h2 class="h2">${esc(s.aboutTitle)}</h2><p class="lead">${br(s.aboutText)}</p></div></div></section>
-${services.length ? `<section id="service" class="sec pad gray"><div class="wrap"><p class="label">SERVICE</p><h2 class="h2">事業内容</h2><div class="svc">${services.join("")}</div></div></section>` : ""}
-${re && s.areaText ? `<section id="area" class="pad" style="position:relative;min-height:380px;display:flex;align-items:center;padding-top:72px;padding-bottom:72px;background:#DCE9EF">
-${hasImg.area ? `<img src="${IMG("area")}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : ""}
+${services.length ? `<section id="service" class="sec pad" style="background:${bg(s.bgService, "#F4F6F7")}"><div class="wrap"><p class="label">SERVICE</p><h2 class="h2">事業内容</h2><div class="svc">${services.join("")}</div></div></section>` : ""}
+${re && s.areaText ? `<section id="area" class="pad${s.areaOverlay && s.areaOverlay !== "none" && s.areaOverlay !== "light" ? " on-dark" : ""}" style="position:relative;min-height:380px;display:flex;align-items:center;padding-top:72px;padding-bottom:72px;background:#DCE9EF">
+${hasImg.area ? `<img src="${IMG("area")}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : ""}${shade(s.areaOverlay, s.areaShade)}
 <div class="wrap" style="position:relative;width:100%;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:24px">
-<div style="background:rgba(255,255,255,.88);padding:28px 32px"><p class="label" style="font-size:18px">AREA</p><h2 class="serif" style="margin:0;font-size:26px;line-height:1.55">${esc(s.areaText)}で、<br>もっと心地よい暮らしを。</h2></div>
+<div class="area-box"><p class="label" style="font-size:18px">AREA</p><h2 class="serif" style="margin:0;font-size:26px;line-height:1.55">${esc(s.areaText)}で、<br>もっと心地よい暮らしを。</h2></div>
 <a class="btn line" href="/properties">物件一覧を見る →</a></div></section>` : ""}
-${re ? `<section id="sell" class="sec pad" style="text-align:center"><div style="max-width:760px;margin:0 auto"><p class="label">SELL</p><h2 class="h2" style="margin-bottom:12px">${esc(s.sellTitle)}</h2>
-<p class="lead" style="margin-bottom:28px">${br(s.sellText)}</p><a class="btn" href="/contact?type=sell">無料査定・お問い合わせ →</a></div></section>` : ""}
+${re ? `<section id="sell" class="sec pad" style="text-align:center;background:${bg(s.bgSell, "#FFFFFF")}"><div style="max-width:760px;margin:0 auto"><p class="label">SELL</p><h2 class="h2" style="margin-bottom:12px">${esc(s.sellTitle)}</h2>
+<p class="lead" style="margin-bottom:28px">${br(s.sellText)}</p>${form ? '<a class="btn" href="/contact?type=sell">無料査定・お問い合わせ →</a>' : tel}</div></section>` : ""}
 ${companyBlock(s, hasImg)}
-<section class="sec pad" style="text-align:center"><p class="label">CONTACT</p><h2 class="h2" style="margin-bottom:12px">お問い合わせ</h2>
-<p class="lead" style="margin-bottom:28px">${s.tel ? `お電話（${esc(s.tel)}${s.hours ? `／${esc(s.hours)}` : ""}）またはフォームからお気軽にどうぞ。` : "フォームからお気軽にお問い合わせください。"}</p>
-<a class="btn" href="/contact">お問い合わせフォーム →</a></section>`;
+<section class="sec pad" style="text-align:center;background:${bg(s.bgContact, "#FFFFFF")}"><p class="label">CONTACT</p><h2 class="h2" style="margin-bottom:12px">お問い合わせ</h2>
+<p class="lead" style="margin-bottom:28px">${form ? (s.tel ? `お電話（${esc(s.tel)}${s.hours ? `／${esc(s.hours)}` : ""}）またはフォームからお気軽にどうぞ。` : "フォームからお気軽にお問い合わせください。") : s.tel ? `お電話（${esc(s.tel)}${s.hours ? `／${esc(s.hours)}` : ""}）でお気軽にどうぞ。` : ""}</p>
+${form ? '<a class="btn" href="/contact">お問い合わせフォーム →</a>' : tel}</section>`;
   return html(layout(s, { title: s.name || "ホームページ", body, origin, hasImg }), 200, { "cache-control": "public, max-age=60" });
 }
 
@@ -214,7 +236,7 @@ ${p.sold ? '<p class="note ng" style="font-weight:700">この物件は成約済�
 <p class="serif" style="margin:0 0 12px;font-size:30px;color:var(--c)">${priceHtml(p)}</p>
 ${p.lead ? `<p style="font-size:15px;color:#3E474C">${br(p.lead)}</p>` : ""}
 <dl class="spec">${spec.map(([k, v, raw]) => `<dt>${esc(k)}</dt><dd>${raw ? v : br(v)}</dd>`).join("")}</dl>
-${p.sold ? "" : `<p style="margin-top:24px"><a class="btn" href="/contact?property=${p.id}">この物件について問い合わせる →</a></p>`}</div></div>
+${p.sold ? "" : s.contactOn === "1" ? `<p style="margin-top:24px"><a class="btn" href="/contact?property=${p.id}">この物件について問い合わせる →</a></p>` : s.tel ? `<p style="margin-top:24px"><a class="btn" href="tel:${esc(String(s.tel).replace(/[^\d+]/g, ""))}">電話で問い合わせる（${esc(s.tel)}）</a></p>` : ""}</div></div>
 ${p.body ? `<div class="blocks" style="max-width:820px;margin:48px auto 0">${bodyHtml(p.body, photos)}</div>` : ""}
 </div></section>
 <script>(function(){var gm=document.getElementById('gm');document.querySelectorAll('.thumbs button').forEach(function(b){b.addEventListener('click',function(){gm.src=b.dataset.src;document.querySelectorAll('.thumbs button').forEach(function(x){x.removeAttribute('aria-current')});b.setAttribute('aria-current','true')})})})();</script>`;
@@ -222,6 +244,13 @@ ${p.body ? `<div class="blocks" style="max-width:820px;margin:48px auto 0">${bod
 }
 
 export async function contactPage(env, s, url, hasImg, msg = null, vals = {}) {
+  if (s.contactOn !== "1") {
+    const body = `<section class="pad" style="padding-top:56px;padding-bottom:96px"><div class="wrap" style="max-width:720px">
+<p class="label">CONTACT</p><h1 class="h2">お問い合わせ</h1>
+${s.tel ? `<p class="lead">お電話でお問い合わせください。</p><p style="font-size:24px;margin:12px 0"><a href="tel:${esc(String(s.tel).replace(/[^\d+]/g, ""))}">${esc(s.tel)}</a></p>${s.hours ? `<p style="color:#5C666C">受付時間：${esc(s.hours)}${s.holiday ? `（${esc(s.holiday)}定休）` : ""}</p>` : ""}` : '<p class="lead">会社概要の連絡先までお問い合わせください。</p>'}
+</div></section>`;
+    return html(layout(s, { title: `お問い合わせ｜${s.name}`, body, current: "contact", hasImg }));
+  }
   const re = s.type === "realestate";
   const types = re ? ["物件について", "売却・査定のご相談", "その他"] : ["ご相談・ご依頼", "その他"];
   const want = url.searchParams.get("type") === "sell" ? "売却・査定のご相談" : url.searchParams.get("property") ? "物件について" : "";
@@ -251,6 +280,7 @@ ${prop ? `<p style="background:#F4F6F7;padding:12px 16px">対象の物件：${es
 const hasJa = (t) => /[\u3040-\u30ff\u4e00-\u9fff]/.test(t);
 
 export async function contactPost(req, env, s, url, hasImg) {
+  if (s.contactOn !== "1") return contactPage(env, s, url, hasImg);
   const origin = req.headers.get("origin");
   if (origin && origin !== url.origin) return contactPage(env, s, url, hasImg, { ok: false, text: "送信できませんでした。" });
   const f = await req.formData().catch(() => null);
