@@ -1,0 +1,10 @@
+{
+  // fawood サイトテンプレート
+  // 「Deploy to Cloudflare」ボタンから作ると、下のデータベース（DB）と写真置き場（IMG）が自動で作られます。
+  "name": "fawood-site",
+  "main": "src/index.js",
+  "compatibility_date": "2025-12-01",
+  "observability": { "enabled": true },
+  "d1_databases": [{ "binding": "DB", "database_name": "fawood-site-db" }],
+  "kv_namespaces": [{ "binding": "IMG" }]
+}
